@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wardro</title>
+  <link rel="icon" href="/static/hanger.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="/static/hanger.svg" width="22" height="22" alt="">
+      <span>Wardro</span>
+    </div>
+    <span class="count" id="count"></span>
+    <button class="btn primary" id="add-open" type="button">Add clothes</button>
+  </header>
+
+  <main>
+    <section class="stage" aria-label="Your clothes rack">
+      <div class="rack" id="rack">
+        <div class="rail"></div>
+        <div class="post post-l"></div>
+        <div class="post post-r"></div>
+        <div class="hangers" id="hangers"></div>
+        <div class="shelf">
+          <div class="shelf-row" id="shelf"></div>
+          <div class="shelf-bar"></div>
+        </div>
+        <div class="foot foot-l"></div>
+        <div class="foot foot-r"></div>
+      </div>
+      <div class="floor"></div>
+
+      <div class="empty" id="empty" hidden>
+        <h1>Your rack is empty</h1>
+        <p>Photograph your clothes one at a time and Wardro hangs each one here</p>
+        <div class="empty-actions">
+          <button class="btn primary" id="add-empty" type="button">Add clothes</button>
+          <button class="btn" id="sample" type="button">Try a sample wardrobe</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="caption" id="caption" aria-live="polite"></div>
+
+    <div class="below" id="below" hidden>
+      <section class="block" aria-labelledby="today-title">
+        <div class="block-head">
+          <h2 id="today-title">Outfits for today</h2>
+          <div class="controls">
+            <div class="seg" id="today-occasion" role="radiogroup" aria-label="Occasion"></div>
+            <div class="seg" id="today-weather" role="radiogroup" aria-label="Weather"></div>
+          </div>
+        </div>
+        <div class="looks" id="today-looks"></div>
+      </section>
+
+      <section class="block" aria-labelledby="buy-title">
+        <div class="block-head">
+          <h2 id="buy-title">Buy next</h2>
+          <span class="count" id="buy-for"></span>
+        </div>
+        <p class="block-note">Wardro tries common basics you don't own and counts the new good outfits each one makes with your clothes</p>
+        <div class="buys" id="buys"></div>
+
+        <form class="check" id="check">
+          <div class="check-form">
+            <h3>Thinking of buying something?</h3>
+            <p class="block-note">Check it against your wardrobe before you pay</p>
+            <div class="fields">
+              <label class="field">Category <select id="c-category"></select></label>
+              <label class="field">Colour <select id="c-color"></select></label>
+              <label class="field">Formality <select id="c-formality"></select></label>
+              <label class="field">Warmth <select id="c-warmth"></select></label>
+            </div>
+            <button class="btn primary" type="submit">Check it</button>
+          </div>
+          <div class="check-result" id="check-result" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <section class="block" aria-labelledby="numbers-title">
+        <div class="block-head"><h2 id="numbers-title">Your wardrobe in numbers</h2></div>
+        <div class="stats" id="stats"></div>
+        <div class="worn" id="worn"></div>
+      </section>
+    </div>
+  </main>
+
+  <section class="picked" id="picked" hidden aria-label="Outfits for this piece">
+    <div class="picked-left">
+      <button class="btn ghost back" id="put-back" type="button">Back to the rack</button>
+      <div class="hook-bar"></div>
+      <div class="spot" id="spot"></div>
+      <div class="picked-meta" id="picked-meta"></div>
+      <button class="btn ghost remove" id="remove" type="button">Remove from wardrobe</button>
+    </div>
+    <div class="picked-right">
+      <div class="controls">
+        <div class="seg" id="occasion" role="radiogroup" aria-label="Occasion"></div>
+        <div class="seg" id="weather" role="radiogroup" aria-label="Weather"></div>
+      </div>
+      <div class="looks-head">
+        <h2 id="looks-title">Outfits with this</h2>
+        <span class="count" id="looks-count"></span>
+      </div>
+      <div class="looks" id="looks"></div>
+      <div class="piece-buy" id="piece-buy" hidden>
+        <div class="looks-head">
+          <h2>Buy next to wear this more</h2>
+          <span class="count" id="piece-buy-for"></span>
+        </div>
+        <div class="buys" id="piece-buys"></div>
+      </div>
+    </div>
+  </section>
+
+  <dialog class="sheet" id="sheet">
+    <form id="add-form" method="dialog">
+      <div class="sheet-head">
+        <h2>Add a piece</h2>
+        <button class="btn ghost" type="button" id="add-close" aria-label="Close">Close</button>
+      </div>
+
+      <label class="drop" id="drop">
+        <input type="file" name="photo" id="photo" accept="image/*">
+        <img id="preview" alt="" hidden>
+        <span id="drop-text">Choose a photo, one piece, laid flat or on a hanger</span>
+      </label>
+      <p class="hint" id="tag-note"></p>
+
+      <div class="fields">
+        <label class="field wide">Name
+          <input name="name" id="f-name" placeholder="Navy oxford shirt" autocomplete="off" required>
+        </label>
+        <label class="field">Category
+          <select name="category" id="f-category"></select>
+        </label>
+        <label class="field">Warmth
+          <select name="warmth" id="f-warmth"></select>
+        </label>
+        <label class="field">Main colour
+          <select id="f-color1"></select>
+        </label>
+        <label class="field">Second colour
+          <select id="f-color2"></select>
+        </label>
+        <label class="field wide">Formality
+          <select name="formality" id="f-formality"></select>
+        </label>
+      </div>
+
+      <p class="hint" id="save-note"></p>
+      <div class="sheet-actions">
+        <button class="btn primary" type="submit" id="save">Hang it up</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>
