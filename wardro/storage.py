@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
 from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
@@ -10,6 +12,28 @@ from pathlib import Path
 from .models import Item
 
 DEFAULT_DIR = Path(__file__).resolve().parent.parent / "data"
+_lock = threading.RLock()  # requests run in threads; read-then-write must not interleave
+
+
+def _write_json(path: Path, data) -> None:
+    """Write atomically, so a crash mid-write can't leave a half-written file."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _read_json(path: Path) -> list:
+    """Read a list from JSON; a missing or damaged file counts as empty (a damaged one is kept as .bad)."""
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            return data
+    except ValueError:
+        pass
+    os.replace(path, path.with_suffix(path.suffix + ".bad"))
+    return []
 
 
 class Wardrobe:
@@ -22,19 +46,24 @@ class Wardrobe:
 
     # ---- items -------------------------------------------------------------
     def items(self) -> list[Item]:
-        if not self._items_file.exists():
-            return []
-        raw = json.loads(self._items_file.read_text(encoding="utf-8"))
-        return [Item.from_dict(d) for d in raw]
+        items = []
+        for d in _read_json(self._items_file):
+            try:
+                items.append(Item.from_dict(d))
+            except (TypeError, ValueError):
+                continue  # skip one bad entry instead of losing the whole wardrobe
+        return items
 
     def _save_items(self, items: list[Item]) -> None:
-        self._items_file.write_text(
-            json.dumps([i.to_dict() for i in items], indent=2), encoding="utf-8"
-        )
+        _write_json(self._items_file, [i.to_dict() for i in items])
 
     def add(
         self, item: Item, image_bytes: bytes | None = None, cutout_bytes: bytes | None = None
     ) -> Item:
+        with _lock:
+            return self._add(item, image_bytes, cutout_bytes)
+
+    def _add(self, item: Item, image_bytes: bytes | None, cutout_bytes: bytes | None) -> Item:
         if image_bytes:
             name = f"{item.id}.jpg"
             (self.images / name).write_bytes(image_bytes)
@@ -47,9 +76,14 @@ class Wardrobe:
         return item
 
     def update(self, item: Item) -> None:
-        self._save_items([item if i.id == item.id else i for i in self.items()])
+        with _lock:
+            self._save_items([item if i.id == item.id else i for i in self.items()])
 
     def remove(self, item_id: str) -> None:
+        with _lock:
+            self._remove(item_id)
+
+    def _remove(self, item_id: str) -> None:
         items = self.items()
         for i in items:
             if i.id == item_id:
@@ -73,15 +107,12 @@ class Wardrobe:
 
     # ---- wear history ------------------------------------------------------
     def wears(self) -> list[dict]:
-        if not self._wears_file.exists():
-            return []
-        return json.loads(self._wears_file.read_text(encoding="utf-8"))
+        return [w for w in _read_json(self._wears_file) if isinstance(w, dict) and "date" in w and "items" in w]
 
     def log_wear(self, item_ids: list[str], on: date | None = None) -> None:
         entry = {"date": (on or date.today()).isoformat(), "items": list(item_ids)}
-        self._wears_file.write_text(
-            json.dumps(self.wears() + [entry], indent=2), encoding="utf-8"
-        )
+        with _lock:
+            _write_json(self._wears_file, self.wears() + [entry])
 
     def wear_counts(self, days: int | None = None) -> Counter:
         cutoff = (date.today() - timedelta(days=days)).isoformat() if days else ""

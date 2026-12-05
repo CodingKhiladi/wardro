@@ -19,6 +19,8 @@ from .models import CATEGORIES, WARMTH_LEVELS, Item
 
 MODEL = os.environ.get("WARDRO_MODEL", "gemini-2.5-flash")
 MAX_SIDE = 1024  # shrink photos before upload: faster and plenty for tagging
+MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # refuse bigger files outright
+MAX_PIXELS = 60_000_000  # refuse huge images that would eat all the memory when opened
 
 
 class ClothingTags(BaseModel):
@@ -50,7 +52,12 @@ def prepare_image(data: bytes) -> bytes:
     """Fix rotation, drop transparency and shrink to a sensible JPEG."""
     from PIL import ImageOps
 
-    img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise ValueError("photo is larger than 15 MB")
+    opened = Image.open(io.BytesIO(data))
+    if opened.width * opened.height > MAX_PIXELS:
+        raise ValueError("photo has too many pixels")
+    img = ImageOps.exif_transpose(opened).convert("RGB")
     img.thumbnail((MAX_SIDE, MAX_SIDE))
     out = io.BytesIO()
     img.save(out, format="JPEG", quality=88)
