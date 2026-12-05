@@ -89,7 +89,7 @@ The cutout model (about 170 MB) downloads once, on your first photo.
 pytest
 ```
 
-38 tests cover colour harmony, outfit scoring, buy-next maths and the JSON API. They run
+41 tests cover colour harmony, outfit scoring, buy-next maths, the JSON API, and damaged-data and oversized-upload handling. They run
 on every push.
 
 ## Project layout
