@@ -147,3 +147,35 @@ def test_storage_round_trip(tmp_path):
     w.remove(item.id)
     assert w.items() == []
     assert not (tmp_path / "images" / f"{item.id}.jpg").exists()
+
+
+# ---- robustness -------------------------------------------------------------
+
+def test_damaged_wardrobe_file_does_not_crash(tmp_path):
+    from wardro.storage import Wardrobe
+
+    w = Wardrobe(tmp_path)
+    (tmp_path / "wardrobe.json").write_text("{not json", encoding="utf-8")
+    assert w.items() == []
+    assert (tmp_path / "wardrobe.json.bad").exists()  # kept, not deleted
+
+
+def test_one_bad_item_is_skipped(tmp_path):
+    import json
+
+    from wardro.storage import Wardrobe
+
+    w = Wardrobe(tmp_path)
+    good = {"name": "Tee", "category": "top", "colors": ["white"]}
+    bad = {"name": "Odd", "category": "spaceship", "colors": ["white"]}
+    (tmp_path / "wardrobe.json").write_text(json.dumps([good, bad]), encoding="utf-8")
+    assert [i.name for i in w.items()] == ["Tee"]
+
+
+def test_prepare_image_rejects_oversized_uploads():
+    import pytest
+
+    from wardro import tagger
+
+    with pytest.raises(ValueError):
+        tagger.prepare_image(b"0" * (tagger.MAX_UPLOAD_BYTES + 1))
