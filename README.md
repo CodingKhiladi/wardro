@@ -81,6 +81,27 @@ No key? Everything still works: tag pieces by hand, or press **Try a sample ward
 load 12 example pieces. A free Gemini key is at
 [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 
+## Offline classifier
+
+With no API key, adding a photo still guesses its **category** (top, bottom, dress, outerwear,
+shoes, accessory) on your machine, with no network. It is a frozen MobileNetV3-Large
+([`backbone.onnx`](wardro/models_data), 6 MB, half precision: same predictions as full precision on 657 test photos) plus a logistic-regression head, run with
+onnxruntime ([`wardro/classifier.py`](wardro/classifier.py)).
+
+| | |
+|---|---|
+| Trained on | 10,776 photos from the open [Fashion Product Images (small)](https://huggingface.co/datasets/ashraq/fashion-product-images-small) set, capped at 2,500 per category |
+| Held-out test set | 2,156 photos (20%, never used for training) |
+| **Category accuracy** | **96.3%** |
+| Weak spots | outerwear 71% F1, dress 83% F1 (only 299 and 480 training photos) |
+
+Honest caveats: these are clean catalogue shots on a plain background, so photos taken in a
+messy room will score lower, and I have not measured that. It guesses the category only: a
+colour head scored 61%, too unreliable to ship, so colours still need Gemini or a human.
+I used this dataset because DeepFashion needs an access request. Retrain with
+`python tools/train_classifier.py` (needs torch, scikit-learn, datasets); the numbers above come from
+[`metrics.json`](wardro/models_data/metrics.json).
+
 The cutout model (about 170 MB) downloads once, on your first photo.
 
 ## Tests
@@ -89,7 +110,7 @@ The cutout model (about 170 MB) downloads once, on your first photo.
 pytest
 ```
 
-41 tests cover colour harmony, outfit scoring, buy-next maths, the JSON API, and damaged-data and oversized-upload handling. They run
+43 tests cover colour harmony, outfit scoring, buy-next maths, the JSON API, and damaged-data and oversized-upload handling. They run
 on every push.
 
 ## Project layout
@@ -103,10 +124,12 @@ wardro/
   outfits.py        outfit generation and scoring, outfits for one piece
   gaps.py           buy next and the check before you buy
   tagger.py         Gemini vision tagging (structured JSON output)
+  classifier.py     offline category classifier (ONNX), weights in models_data/
   cutout.py         background removal with rembg
   garments.py       drawn garments for pieces without a photo
   storage.py        local JSON and image storage, wear history
   demo.py           sample wardrobe
+tools/              train_classifier.py
 tests/              pytest suite
 ```
 
@@ -114,7 +137,7 @@ Your photos and wardrobe data stay on your machine in `data/`, which is git-igno
 
 ## Next
 
-- An offline clothing classifier (for example trained on DeepFashion) as an alternative to the API
+- Offline colour detection from the cutout's pixels, to go with the offline category
 - Weather from a forecast API instead of picking it by hand
 - Learn personal taste from which suggested outfits actually get worn
 

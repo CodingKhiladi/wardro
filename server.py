@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from wardro import cutout
+from wardro import classifier, cutout
 from wardro.colors import KNOWN_COLORS, normalize_color
 from wardro.demo import SWATCH, demo_items
 from wardro.garments import garment_svg
@@ -83,6 +83,7 @@ def create_app(data_dir: Path | str = DEFAULT_DIR) -> FastAPI:
     def config() -> dict:
         return {
             "tagging": bool(api_key()),
+            "classifier": classifier.available(),
             "cutouts": cutout.available(),
             "categories": CATEGORIES,
             "colors": KNOWN_COLORS,
@@ -204,6 +205,21 @@ def create_app(data_dir: Path | str = DEFAULT_DIR) -> FastAPI:
             raise HTTPException(400, "None of those pieces are in the wardrobe")
         wardrobe.log_wear(ids, date.today())
         return {"ok": True}
+
+    @app.post("/api/classify")
+    async def classify(photo: UploadFile = File(...)) -> dict:
+        if not classifier.available():
+            raise HTTPException(400, "The offline classifier isn't installed")
+        try:
+            jpeg = prepare_image(await photo.read())
+            ranked = await run_in_threadpool(classifier.classify, jpeg)
+        except Exception:
+            raise HTTPException(400, "That file isn't an image Wardro can read")
+        return {
+            "category": ranked[0][0],
+            "confidence": round(ranked[0][1], 3),
+            "ranked": [{"category": c, "confidence": round(p, 3)} for c, p in ranked[:3]],
+        }
 
     @app.post("/api/tag")
     async def tag(photo: UploadFile = File(...)) -> dict:
