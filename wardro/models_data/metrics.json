@@ -1,0 +1,15 @@
+{
+  "dataset": "ashraq/fashion-product-images-small",
+  "images": 10776,
+  "test_images": 2156,
+  "category_accuracy": 0.9634,
+  "colour_accuracy": 0.6108,
+  "per_category_counts": {
+    "shoes": 2500,
+    "top": 2500,
+    "accessory": 2500,
+    "bottom": 2497,
+    "dress": 480,
+    "outerwear": 299
+  }
+}
