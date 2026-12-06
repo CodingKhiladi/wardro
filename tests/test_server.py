@@ -166,3 +166,23 @@ def test_stats_track_wears(client):
     s = client.get("/api/stats").json()
     assert s["worn_30_pct"] == 25 and s["tracking"] is True
     assert len(s["never_worn"]) == 9
+
+
+def test_classifier_guesses_a_category(client):
+    import pytest
+    from wardro import classifier
+
+    if not classifier.available():
+        pytest.skip("offline classifier not installed")
+    assert client.get("/api/config").json()["classifier"] is True
+    r = client.post("/api/classify", files={"photo": ("a.jpg", jpeg_bytes(), "image/jpeg")})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["category"] in {"top", "bottom", "dress", "outerwear", "shoes", "accessory"}
+    assert 0 < body["confidence"] <= 1
+    assert len(body["ranked"]) == 3
+
+
+def test_classify_rejects_non_images(client):
+    r = client.post("/api/classify", files={"photo": ("a.jpg", b"not an image", "image/jpeg")})
+    assert r.status_code == 400
