@@ -7,3 +7,5 @@ fastapi>=0.115
 uvicorn>=0.30
 python-multipart>=0.0.9
 rembg[cpu]>=2.0.60
+numpy>=1.26
+onnxruntime>=1.18     # offline clothing classifier
