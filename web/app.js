@@ -201,7 +201,9 @@ function openSheet() {
   $("#drop-text").textContent = "Choose a photo, one piece, laid flat or on a hanger";
   $("#tag-note").textContent = config.tagging
     ? "Wardro fills in the details from the photo for you to check"
-    : "Photo tagging is off, so fill in the details yourself. Add GEMINI_API_KEY to .env to turn it on";
+    : config.classifier
+      ? "Wardro guesses the category from the photo, offline. Fill in the rest. Add GEMINI_API_KEY to .env to tag colours and more"
+      : "Photo tagging is off, so fill in the details yourself. Add GEMINI_API_KEY to .env to turn it on";
   $("#save-note").textContent = "";
   sheet.showModal();
 }
@@ -218,11 +220,17 @@ $("#photo").addEventListener("change", async () => {
   preview.hidden = false;
   $("#drop-text").textContent = file.name;
 
-  if (!config.tagging) return;
+  if (!config.tagging && !config.classifier) return;
   $("#tag-note").textContent = "Looking at the photo";
   const body = new FormData();
   body.append("photo", file);
   try {
+    if (!config.tagging) {
+      const guess = await api("/api/classify", { method: "POST", body });
+      $("#f-category").value = guess.category;
+      $("#tag-note").textContent = `Looks like a ${guess.category} (${Math.round(guess.confidence * 100)}% sure). Check it and fill in the rest`;
+      return;
+    }
     setFields(await api("/api/tag", { method: "POST", body }));
     $("#tag-note").textContent = "Filled in from the photo. Check it, then hang it up";
   } catch (err) {
